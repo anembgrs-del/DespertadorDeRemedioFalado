@@ -8,27 +8,43 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Baixar arquivos do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Configurar Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+
       - name: Extrair ZIP e compilar APK
         id: build
         run: |
-          ZIP_FILE=$(ls *.zip | head -n 1)
-          mkdir -p _build
-          unzip -o "$ZIP_FILE" -d _build
-          ROOT_DIR=$(find _build -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
+          set -e
+          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$ZIP_FILE" ]; then
+            mkdir -p _build
+            unzip -o "$ZIP_FILE" -d _build
+            ROOT_DIR=$(find _build -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
+          else
+            ROOT_DIR="$PWD"
+          fi
+          echo "Compilando em: $ROOT_DIR"
           cd "$ROOT_DIR"
           gradle assembleDebug --no-daemon
-          echo "apk=$(find "$PWD" -name 'app-debug.apk' | head -n 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+          APK_PATH=$(find "$PWD" -name "app-debug.apk" | head -n 1)
+          echo "APK gerado em: $APK_PATH"
+          echo "apk=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Disponibilizar app-debug.apk para download
+        uses: actions/upload-artifact@v4
         with:
           name: DespertadorDeRemedioFalado-APK
           path: ${{ steps.build.outputs.apk }}
