@@ -18,9 +18,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - run: gradle assembleDebug --no-daemon
+      - name: Extrair ZIP e compilar APK
+        id: build
+        run: |
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          mkdir -p _build
+          unzip -o "$ZIP_FILE" -d _build
+          ROOT_DIR=$(find _build -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
+          cd "$ROOT_DIR"
+          gradle assembleDebug --no-daemon
+          echo "apk=$(find "$PWD" -name 'app-debug.apk' | head -n 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: DespertadorDeRemedioFalado-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.build.outputs.apk }}
           if-no-files-found: error
